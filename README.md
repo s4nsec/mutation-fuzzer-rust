@@ -9,6 +9,10 @@ This is a simple mutation-based fuzzer written in Rust. The purpose of this fuzz
 - Controlled Byte Mutation: Mutates a single byte to either 0 or 255.
 - Range Mutation: Mutates a contiguous range of bytes to either 0 or 255.
 - Bug Tracking: Tracks the number and type of bugs encountered during fuzzing.
+- Corpus Management: Automatically saves and loads interesting inputs for efficient fuzzing.
+  - Seeds: Initial test inputs stored in `corpus/seeds/`
+  - Crashes: Bug-triggering inputs automatically saved to `corpus/crashes/`
+  - Interesting: Notable inputs saved to `corpus/interesting/`
 
 ## Dependencies
 - std::fs: File system operations
@@ -31,7 +35,11 @@ let user_input = String::from("/home/m4st3rm1nd/Downloads/cross.jpg");
 ```Rust
 let output = Command::new("/home/m4st3rm1nd/Downloads/jpeg2bmp")...
 ```
-3. Running the Fuzzer: After making these changes, simply run the fuzzer.
+3. Corpus Setup: The fuzzer will automatically create and manage a corpus in the `corpus/` directory:
+   - Place your initial seed files in `corpus/seeds/` (optional, fuzzer will save the initial input automatically)
+   - Crash-triggering inputs will be automatically saved to `corpus/crashes/`
+   - Each crash file is named with the bug ID and a hash for identification
+4. Running the Fuzzer: After making these changes, simply run the fuzzer.
 ```Bash
 $ cargo run
 ```
@@ -47,6 +55,8 @@ Upon execution, the program will display bugs that have been triggered and their
 - Parameterization of input file and command.
 - Support for additional mutation techniques.
 - Parallelization for speedup
+- Coverage-guided fuzzing
+- Corpus minimization and deduplication
 
 ## Contribution
 Feel free to contribute to this project. Open issues, create pull requests or simply suggest new features.

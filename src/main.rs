@@ -5,6 +5,8 @@ use rand::{thread_rng, Rng};
 use std::process::Command;
 use regex::Regex;
 use std::collections::HashMap;
+use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// .
 fn _fully_mutate_content(buffer: &mut Vec<u8>) {
@@ -106,6 +108,74 @@ fn _range_255_byte_mutate_content(buffer: &mut Vec<u8>) {
 //     }
 // }
 
+/// Save a buffer to the corpus directory
+fn save_to_corpus(buffer: &[u8], corpus_type: &str, bug_id: Option<&str>) -> std::io::Result<String> {
+    let corpus_dir = match corpus_type {
+        "crash" => "corpus/crashes",
+        "interesting" => "corpus/interesting",
+        "seed" => "corpus/seeds",
+        _ => "corpus/interesting",
+    };
+
+    // Ensure the directory exists
+    fs::create_dir_all(corpus_dir)?;
+
+    // Generate a unique filename using timestamp and bug ID if available
+    let timestamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_millis();
+
+    let filename = if let Some(bug) = bug_id {
+        format!("{}/crash_bug_{}_{}_{:x}.bin", corpus_dir, bug, timestamp,
+                md5_hash(buffer))
+    } else {
+        format!("{}/input_{}_{:x}.bin", corpus_dir, timestamp, md5_hash(buffer))
+    };
+
+    fs::write(&filename, buffer)?;
+    Ok(filename)
+}
+
+/// Simple hash function to help identify unique inputs
+fn md5_hash(data: &[u8]) -> u64 {
+    let mut hash: u64 = 0;
+    for (i, &byte) in data.iter().enumerate() {
+        hash = hash.wrapping_add((byte as u64).wrapping_mul((i as u64).wrapping_add(1)));
+    }
+    hash
+}
+
+/// Load all corpus files from a directory
+fn load_corpus_files(corpus_dir: &str) -> std::io::Result<Vec<Vec<u8>>> {
+    let mut corpus_entries = Vec::new();
+
+    let path = Path::new(corpus_dir);
+    if !path.exists() {
+        return Ok(corpus_entries);
+    }
+
+    for entry in fs::read_dir(path)? {
+        let entry = entry?;
+        let path = entry.path();
+
+        if path.is_file() {
+            match fs::read(&path) {
+                Ok(data) => {
+                    println!("[+] Loaded corpus file: {:?} ({} bytes)", path, data.len());
+                    corpus_entries.push(data);
+                }
+                Err(e) => {
+                    println!("[-] Failed to read corpus file {:?}: {}", path, e);
+                }
+            }
+        }
+    }
+
+    println!("[+] Loaded {} corpus entries from {}", corpus_entries.len(), corpus_dir);
+    Ok(corpus_entries)
+}
+
 fn main() -> std::io::Result<()> {
 
     println!("Enter the file path: ");
@@ -124,6 +194,21 @@ fn main() -> std::io::Result<()> {
     //let mut buffer = buffer.into_iter().map(|byte| Some(byte)).collect::<Vec<Option<u8>>>();
     //println!("[+] File content: {:?}", buffer);
     //println!("[+] File content as string: {:?}", String::from_utf8_lossy(&buffer));
+
+    // Save the initial seed file to the corpus
+    println!("[+] Saving initial seed to corpus...");
+    match save_to_corpus(&buffer, "seed", None) {
+        Ok(filename) => println!("[+] Saved seed file: {}", filename),
+        Err(e) => println!("[-] Failed to save seed file: {}", e),
+    }
+
+    // Load existing corpus files
+    println!("[+] Loading corpus files...");
+    let mut corpus = load_corpus_files("corpus/seeds")?;
+    let crashes = load_corpus_files("corpus/crashes")?;
+
+    // Add crash files to corpus for mutation
+    corpus.extend(crashes);
 
     // for element in buffer.iter_mut(){
     //     *element = 0;
@@ -181,6 +266,13 @@ fn main() -> std::io::Result<()> {
                     }
                 }
             }
+
+            // Save the crash-triggering input to the corpus
+            match save_to_corpus(&buffer, "crash", Some(&bug_number)) {
+                Ok(filename) => println!("[+] Saved crash to corpus: {}", filename),
+                Err(e) => println!("[-] Failed to save crash: {}", e),
+            }
+
             let filename_start = "/home/m4st3rm1nd/Documents/test-";
             let filename_middle = filename_start.to_string() + &bug_number;
             let filename_full = filename_middle.to_string() + ".jpg";
