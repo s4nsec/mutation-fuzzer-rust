@@ -1,1 +1,9 @@
 /target
+
+# Corpus files (keep structure, ignore contents)
+corpus/seeds/*
+corpus/crashes/*
+corpus/interesting/*
+!corpus/seeds/.gitkeep
+!corpus/crashes/.gitkeep
+!corpus/interesting/.gitkeep
